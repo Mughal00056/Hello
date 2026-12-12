@@ -1,0 +1,45 @@
+#version 300 es
+precision highp float;
+precision highp int;
+out vec4 acFragColor;
+uniform float acTime;
+uniform vec2 acTamanhoDaTela;
+uniform float acEscalaDePixel;
+uniform sampler2D inputImg;
+uniform float angle;
+uniform float cx;
+uniform float cy;
+vec2 acScreenNorm;
+mat4 acLayerToScreen;
+vec2 getTexSize(sampler2D s){return vec2(textureSize(s,0));}
+vec2 getTexSize(vec2 v){return v;}
+
+
+        void acEffectMain() {
+            vec2 texelSize = 1.0 / getTexSize(vec2(textureSize(inputImg,0)));
+            vec2 center = (vec4(cx,cy,0.0,1.0) * acLayerToScreen).xy;
+            vec2 v = acScreenNorm.st - center;
+            float r = length(v);
+            float d = 6.283185*r;
+            float l = d*angle/360.0;
+            float a = angle * 0.0174533;
+            float amin = a/2.0;
+            float speed = l/texelSize.x;
+            int nSamples = int(clamp(speed, 1.01, 100.01));
+            vec4 outColor = texture(inputImg,acScreenNorm.st);
+            for(int i=1; i<nSamples; i++ ) {
+                float sampleAngle = -amin + a * float(i)/float(nSamples);
+                float s = sin(sampleAngle);
+                float c = cos(sampleAngle);
+                mat2 rot = mat2(c, -s, s, c);
+                outColor += texture(inputImg, center + v*rot);
+            }
+            acFragColor = outColor/float(nSamples);
+        }
+
+    
+void main(){
+  acScreenNorm = gl_FragCoord.xy/acTamanhoDaTela;
+  acLayerToScreen = mat4(1.0);
+  acEffectMain();
+}
